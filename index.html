@@ -1,0 +1,235 @@
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel Profissional - Controle Oficina</title>
+<style>
+body{
+font-family:Arial, sans-serif;
+margin:0;
+background:#0f172a;
+color:white;
+}
+header{
+background:#111827;
+padding:15px;
+text-align:center;
+font-size:20px;
+font-weight:bold;
+border-bottom:2px solid #22d3ee;
+}
+.container{
+padding:15px;
+max-width:1200px;
+margin:auto;
+}
+form{
+background:#1e293b;
+padding:15px;
+border-radius:8px;
+margin-bottom:20px;
+display:grid;
+gap:10px;
+}
+input, select, button{
+padding:10px;
+border-radius:6px;
+border:none;
+font-size:14px;
+}
+input, select{
+background:#0f172a;
+color:white;
+border:1px solid #334155;
+}
+button{
+background:#22d3ee;
+color:black;
+cursor:pointer;
+font-weight:bold;
+}
+button:hover{
+opacity:0.85;
+}
+.board{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+gap:15px;
+}
+.column{
+background:#1e293b;
+border-radius:8px;
+padding:10px;
+}
+.column h3{
+text-align:center;
+color:#22d3ee;
+}
+.card{
+background:#0f172a;
+padding:10px;
+border-radius:6px;
+margin-bottom:10px;
+border-left:5px solid #22d3ee;
+font-size:13px;
+}
+.card small{
+display:block;
+color:#94a3b8;
+}
+.status-btn{
+margin-top:5px;
+background:#10b981;
+color:white;
+}
+.delete-btn{
+background:#ef4444;
+color:white;
+margin-top:5px;
+}
+footer{
+text-align:center;
+font-size:12px;
+padding:10px;
+color:#94a3b8;
+}
+</style>
+</head>
+<body>
+
+<header>Painel Profissional - Controle de Veículos</header>
+
+<div class="container">
+
+<form id="form">
+<input type="text" id="placa" placeholder="Placa do Veículo" required>
+<input type="text" id="modelo" placeholder="Modelo do Veículo" required>
+<input type="text" id="cor" placeholder="Cor do Veículo" required>
+<input type="text" id="cliente" placeholder="Nome do Cliente" required>
+<input type="text" id="telefone" placeholder="Telefone do Cliente">
+<select id="servico" required>
+<option value="">Tipo de Serviço</option>
+<option>Revisão</option>
+<option>Diagnóstico</option>
+<option>Recall</option>
+<option>Garantia</option>
+<option>Outro</option>
+</select>
+<button type="submit">Adicionar Veículo</button>
+</form>
+
+<div class="board">
+<div class="column">
+<h3>Recebido</h3>
+<div id="recebido"></div>
+</div>
+
+<div class="column">
+<h3>Em Andamento</h3>
+<div id="andamento"></div>
+</div>
+
+<div class="column">
+<h3>Lavagem</h3>
+<div id="lavagem"></div>
+</div>
+
+<div class="column">
+<h3>Finalizado</h3>
+<div id="finalizado"></div>
+</div>
+</div>
+
+</div>
+
+<footer>Uso pessoal - Sistema independente</footer>
+
+<script>
+const STORAGE_KEY = "painel_oficina_isolado_v4";
+
+let veiculos = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+
+function salvar(){
+localStorage.setItem(STORAGE_KEY, JSON.stringify(veiculos));
+}
+
+function limparHistorico(){
+const agora = Date.now();
+veiculos = veiculos.filter(v => 
+v.status !== "Finalizado" || (agora - v.dataFinalizacao < 7 * 24 * 60 * 60 * 1000)
+);
+salvar();
+}
+
+function render(){
+limparHistorico();
+document.getElementById("recebido").innerHTML="";
+document.getElementById("andamento").innerHTML="";
+document.getElementById("lavagem").innerHTML="";
+document.getElementById("finalizado").innerHTML="";
+
+veiculos.forEach((v,index)=>{
+let card = document.createElement("div");
+card.className="card";
+let tempo = Math.floor((Date.now()-v.data)/3600000);
+card.innerHTML = `
+<strong>${v.placa} - ${v.modelo}</strong>
+<small>Cor: ${v.cor}</small>
+<small>Cliente: ${v.cliente}</small>
+<small>Serviço: ${v.servico}</small>
+<small>Telefone: ${v.telefone || "-"}</small>
+<small>Tempo na oficina: ${tempo}h</small>
+<button class="status-btn" onclick="mudarStatus(${index})">Avançar</button>
+<button class="delete-btn" onclick="remover(${index})">Excluir</button>
+`;
+
+if(v.status === "Recebido") document.getElementById("recebido").appendChild(card);
+if(v.status === "Em Andamento") document.getElementById("andamento").appendChild(card);
+if(v.status === "Lavagem") document.getElementById("lavagem").appendChild(card);
+if(v.status === "Finalizado") document.getElementById("finalizado").appendChild(card);
+});
+}
+
+function mudarStatus(index){
+const ordem = ["Recebido","Em Andamento","Lavagem","Finalizado"];
+let atual = ordem.indexOf(veiculos[index].status);
+if(atual < ordem.length -1){
+veiculos[index].status = ordem[atual+1];
+if(veiculos[index].status === "Finalizado"){
+veiculos[index].dataFinalizacao = Date.now();
+}
+salvar();
+render();
+}
+}
+
+function remover(index){
+veiculos.splice(index,1);
+salvar();
+render();
+}
+
+document.getElementById("form").addEventListener("submit",function(e){
+e.preventDefault();
+veiculos.push({
+placa:placa.value,
+modelo:modelo.value,
+cor:cor.value,
+cliente:cliente.value,
+telefone:telefone.value,
+servico:servico.value,
+status:"Recebido",
+data:Date.now()
+});
+salvar();
+render();
+this.reset();
+});
+
+render();
+</script>
+
+</body>
+</html>
